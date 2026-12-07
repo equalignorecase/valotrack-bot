@@ -69,7 +69,9 @@ class AutoShopCog(commands.Cog):
             return False, "ไม่พบบัญชีที่ผูกไว้ (อาจถูกลบไปแล้ว)"
 
         embed, file, err = await build_shop_embed_and_file(
-            account, f"<@{sub.discord_user_id}>"
+            account,
+            f"<@{sub.discord_user_id}>",
+            title_prefix="ระบบอัตโนมัติร้านค้า",
         )
         if err or not embed or not file:
             return False, err or "ดึงข้อมูลร้านค้าไม่สำเร็จ"

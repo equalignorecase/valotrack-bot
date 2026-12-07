@@ -152,6 +152,7 @@ async def resolve_target_account(
 async def build_shop_embed_and_file(
     target_account: UserAccount,
     caller_mention: str,
+    title_prefix: str = "ร้านค้าประจำวัน (Daily Shop)",
 ) -> tuple[discord.Embed | None, discord.File | None, str | None]:
     """
     Refreshes the session if needed, fetches or serves cached storefront, renders the 1x4
@@ -305,7 +306,7 @@ async def build_shop_embed_and_file(
     )
 
     embed = discord.Embed(
-        title=f"ร้านค้าประจำวัน (Daily Shop): {account.name or 'บัญชี Valorant'}",
+        title=f"{title_prefix}: {account.name or 'บัญชี Valorant'}",
         description=embed_desc,
         color=discord.Color.from_rgb(255, 70, 85),
     )

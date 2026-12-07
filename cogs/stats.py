@@ -1075,6 +1075,7 @@ def build_friend_rank_embed(
     page: int,
     per_page: int = 5,
     total_pages: int = 1,
+    updated_by: str | None = None,
 ) -> discord.Embed:
     start_idx = page * per_page
     page_players = player_summaries[start_idx : start_idx + per_page]
@@ -1082,9 +1083,13 @@ def build_friend_rank_embed(
     top_rank_name = player_summaries[0]["rank_name"] if player_summaries else "Unrated"
     color = get_rank_color(top_rank_name)
 
+    description = f"อันดับพวกบื้อ **{len(player_summaries)}** คน • เรียงตามแต้ม ELO สูงสุด"
+    if updated_by:
+        description += f"\nอัพเดทล่าสุดโดย {updated_by}"
+
     embed = discord.Embed(
         title="จัดอันดับแรงค์ (Rank Leaderboard)",
-        description=f"อันดับพวกบื้อ **{len(player_summaries)}** คน • เรียงตามแต้ม ELO สูงสุด",
+        description=description,
         color=color,
     )
 
@@ -1142,6 +1147,13 @@ def get_current_page_from_embed(embed: discord.Embed) -> int:
     return 0
 
 
+def get_updated_by_from_embed(embed: discord.Embed) -> str | None:
+    """Parses the last updater mention from embed description if present."""
+    if embed.description and "อัพเดทล่าสุดโดย " in embed.description:
+        return embed.description.split("อัพเดทล่าสุดโดย ", 1)[1].splitlines()[0].strip() or None
+    return None
+
+
 class FriendRankView(discord.ui.View):
     def __init__(
         self,
@@ -1165,9 +1177,13 @@ class FriendRankView(discord.ui.View):
         else:
             self.next_btn.disabled = True
 
-    def get_embed(self) -> discord.Embed:
+    def get_embed(self, updated_by: str | None = None) -> discord.Embed:
         return build_friend_rank_embed(
-            self.player_summaries, self.page, self.per_page, self.total_pages
+            self.player_summaries,
+            self.page,
+            self.per_page,
+            self.total_pages,
+            updated_by=updated_by,
         )
 
     async def _ensure_data(self, interaction: discord.Interaction, force_refresh: bool = False):
@@ -1193,11 +1209,15 @@ class FriendRankView(discord.ui.View):
     )
     async def prev_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._ensure_data(interaction, force_refresh=False)
-        current_page = get_current_page_from_embed(interaction.message.embeds[0]) if interaction.message.embeds else self.page
+        current_embed = interaction.message.embeds[0] if interaction.message.embeds else None
+        current_page = get_current_page_from_embed(current_embed) if current_embed else self.page
+        updated_by = get_updated_by_from_embed(current_embed) if current_embed else None
         if current_page > 0:
             self.page = current_page - 1
             self.update_buttons()
-            await interaction.response.edit_message(embed=self.get_embed(), view=self)
+            await interaction.response.edit_message(
+                embed=self.get_embed(updated_by=updated_by), view=self
+            )
         else:
             await interaction.response.defer()
 
@@ -1232,7 +1252,9 @@ class FriendRankView(discord.ui.View):
             self.page = max(0, self.total_pages - 1)
 
         self.update_buttons()
-        await interaction.edit_original_response(embed=self.get_embed(), view=self)
+        await interaction.edit_original_response(
+            embed=self.get_embed(updated_by=interaction.user.mention), view=self
+        )
 
     @discord.ui.button(
         label="ถัดไป ▶️",
@@ -1242,11 +1264,15 @@ class FriendRankView(discord.ui.View):
     )
     async def next_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._ensure_data(interaction, force_refresh=False)
-        current_page = get_current_page_from_embed(interaction.message.embeds[0]) if interaction.message.embeds else self.page
+        current_embed = interaction.message.embeds[0] if interaction.message.embeds else None
+        current_page = get_current_page_from_embed(current_embed) if current_embed else self.page
+        updated_by = get_updated_by_from_embed(current_embed) if current_embed else None
         if current_page < self.total_pages - 1:
             self.page = current_page + 1
             self.update_buttons()
-            await interaction.response.edit_message(embed=self.get_embed(), view=self)
+            await interaction.response.edit_message(
+                embed=self.get_embed(updated_by=updated_by), view=self
+            )
         else:
             await interaction.response.defer()
 
